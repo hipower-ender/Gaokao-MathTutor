@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>高考数学引导老师</title>
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071e3'/%3E%3Cpath d='M7 17l4 0 3 7 6-16 5 0' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="sheet" id="sheet">
+  <header class="top">
+    <button class="brand" id="brand" type="button" title="回到首页"></button>
+    <nav class="top-actions">
+      <button class="link" id="open-key" type="button" hidden>我的 Key</button>
+      <button class="link" id="open-notebook" type="button">错题本</button>
+      <button class="link" id="new-problem" type="button" hidden>换一道题</button>
+    </nav>
+  </header>
+
+  <p class="notice" id="demo-notice" hidden>
+    演示模式：现在的回复是预先写好的脚本，没有连接模型。在 <code>.env</code> 里填入 <code>DEEPSEEK_API_KEY</code> 后重新启动，就是真的老师了。
+  </p>
+
+  <p class="notice" id="key-notice" hidden>
+    这是免费版：老师背后的模型按用量计费，用的是你自己的 DeepSeek 账户。先填一次 API Key 就能开始。
+    <button class="link" id="key-notice-btn" type="button">填写 Key</button>
+  </p>
+
+  <p class="notice" id="update-notice" hidden>
+    页面有更新，刷新之后才能用上新功能。
+    <button class="link" id="reload-page" type="button">刷新页面</button>
+  </p>
+
+  <!-- 首页：交题 -->
+  <main class="view" id="view-start">
+    <h1 class="headline">要答案，还是要学会？</h1>
+    <p class="lede">把题目发上来。可以马上看答案，可以让老师带你一步步做，也可以把自己的解答交上来批改。</p>
+
+    <section class="region" aria-labelledby="start-label">
+      <h2 class="region-label" id="start-label">题目</h2>
+      <textarea id="problem-input" class="problem-input" rows="5"
+        placeholder="把题目打在这里，或者粘贴进来。公式可以随便写，比如 x^2、根号3、f(x)=lnx-ax。" aria-label="题目"></textarea>
+      <div class="preview song" id="problem-preview" hidden></div>
+      <p class="field-note" id="problem-note" hidden></p>
+      <div class="region-foot">
+        <button class="btn ghost" id="problem-photo" type="button">拍照或选图片</button>
+        <span class="start-buttons">
+          <button class="btn solid" id="start-answer" type="button">直接看答案</button>
+          <button class="btn tinted" id="start-guide" type="button">带我一步步做</button>
+          <button class="btn tinted" id="start-grade" type="button">批改我的解答</button>
+        </span>
+      </div>
+    </section>
+
+    <div class="examples">
+      <span class="examples-lead">手边没有题？试一道：</span>
+      <span id="example-list"></span>
+    </div>
+
+    <section class="how" aria-labelledby="how-label">
+      <h2 class="how-title" id="how-label">三种用法，一本错题本</h2>
+      <div class="how-grid">
+        <div class="how-item">
+          <h3>直接看答案</h3>
+          <p>马上给出答案和完整解答。随后第二位老师独立核对一遍，有出入就更正。</p>
+        </div>
+        <div class="how-item">
+          <h3>带我一步步做</h3>
+          <p>老师一次只带一步。卡住了点“给点提示”，提示分三级，一级比一级具体。</p>
+        </div>
+        <div class="how-item">
+          <h3>批改我的解答</h3>
+          <p>把写好的解答打字或拍照交上来，按高考阅卷的方式逐个得分点批改，并给出估分。</p>
+        </div>
+        <div class="how-item">
+          <h3>错题本</h3>
+          <p>每道题按考点归档，找出最薄弱的地方，针对它出题，到时间提醒你重做。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 做题 -->
+  <main class="view" id="view-chat" hidden>
+    <section class="region problem-region" aria-labelledby="problem-label">
+      <h2 class="region-label" id="problem-label">题目</h2>
+      <div class="song problem-text" id="problem-text"></div>
+      <div class="figure-bar" id="figure-bar">
+        <button class="btn ghost" id="figure-toggle" type="button" aria-expanded="false">看图像</button>
+        <span class="figure-note" id="figure-note"></span>
+      </div>
+      <div class="figure" id="figure" hidden></div>
+    </section>
+
+    <div class="thread" id="thread" aria-live="polite"></div>
+
+    <div class="dock" id="dock">
+      <div class="actions" id="actions">
+        <button class="btn ghost hint-btn" id="hint-btn" type="button">
+          给点提示
+          <span class="bubbles" id="hint-bubbles" aria-hidden="true"><i>1</i><i>2</i><i>3</i></span>
+        </button>
+        <button class="btn ghost" id="reveal-btn" type="button">看答案</button>
+        <button class="btn ghost" id="summary-btn" type="button" hidden>方法总结</button>
+        <button class="btn ghost" id="variant-btn" type="button" hidden>来一道变式题</button>
+        <button class="btn ghost" id="grade-btn" type="button">批改整份解答</button>
+        <span class="actions-note" id="actions-note"></span>
+      </div>
+
+      <div class="keys" id="keys" role="toolbar" aria-label="公式输入"></div>
+
+      <div class="composer">
+        <textarea id="say-input" rows="1" placeholder="写下这一步…" aria-label="你的回答"></textarea>
+        <button class="btn ghost icon" id="say-photo" type="button" title="拍下手写的步骤">拍照</button>
+        <button class="btn solid" id="say-btn" type="button">发送</button>
+      </div>
+      <div class="preview" id="say-preview" hidden></div>
+      <p class="field-note" id="say-note" hidden></p>
+    </div>
+  </main>
+
+  <!-- 错题本 -->
+  <main class="view" id="view-notebook" hidden>
+    <h1 class="page-title">错题本</h1>
+    <p class="lede" id="nb-summary"></p>
+
+    <section class="region" id="nb-weak-region" aria-labelledby="nb-weak-label">
+      <h2 class="region-label" id="nb-weak-label">薄弱考点</h2>
+      <p class="legend">
+        <span><span class="marks"><i class="independent"></i></span> 独立做出</span>
+        <span><span class="marks"><i class="helped"></i></span> 部分靠帮助</span>
+        <span><span class="marks"><i class="revealed"></i></span> 没做出来</span>
+      </p>
+      <ul class="weak" id="nb-weak"></ul>
+      <p class="field-note" id="nb-weak-note" hidden></p>
+    </section>
+
+    <section class="region" id="nb-due-region" aria-labelledby="nb-due-label">
+      <h2 class="region-label" id="nb-due-label">该重做了</h2>
+      <ul class="weak" id="nb-due"></ul>
+      <p class="field-note" id="nb-due-note" hidden></p>
+    </section>
+
+    <section class="region" id="nb-all-region" aria-labelledby="nb-all-label">
+      <h2 class="region-label" id="nb-all-label">全部记录</h2>
+      <ul class="history" id="nb-all"></ul>
+    </section>
+  </main>
+
+  <!-- 免费版：学生自己的 Key -->
+  <main class="view" id="view-key" hidden>
+    <h1 class="page-title">我的 Key</h1>
+    <p class="lede">这是免费版，本站不收费，也不替你付费。老师背后的模型按用量计费，费用从你自己的 DeepSeek 账户里扣。</p>
+
+    <section class="region" aria-labelledby="key-label">
+      <h2 class="region-label" id="key-label">DeepSeek API Key</h2>
+      <input id="key-input" class="key-input" type="password" placeholder="sk-…" aria-label="DeepSeek API Key"
+        autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="field-note" id="key-note" hidden></p>
+      <div class="region-foot">
+        <button class="btn ghost" id="key-clear" type="button">清除</button>
+        <span class="start-buttons">
+          <button class="btn tinted" id="key-done" type="button" hidden>去做题</button>
+          <button class="btn solid" id="key-save" type="button">保存并检查</button>
+        </span>
+      </div>
+    </section>
+
+    <section class="how" aria-labelledby="key-how-label">
+      <h2 class="how-title" id="key-how-label">怎么拿到 Key</h2>
+      <ol class="steps">
+        <li>打开 DeepSeek 开放平台 <span class="mono">platform.deepseek.com</span>，注册并登录。</li>
+        <li>在“充值”里充一点余额。它是预付费的：用多少扣多少，余额用完就停，不会多扣。</li>
+        <li>在“API keys”里新建一个 Key，整段复制，粘贴到上面。</li>
+      </ol>
+      <div class="how-grid">
+        <div class="how-item">
+          <h3>大概花多少</h3>
+          <p>按我们的测试，一道题一般几分钱到一两毛，特别难的题可能到四五毛。在 DeepSeek 开放平台可以随时查看用量和余额。</p>
+        </div>
+        <div class="how-item">
+          <h3>Key 放在哪里</h3>
+          <p>只保存在这台设备的这个浏览器里。做题时它随请求发给本站，用来替你调用 DeepSeek；本站不保存，也不写进日志。在公用电脑上用完请点“清除”。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <input type="file" id="file-input" accept="image/*" hidden>
+</div>
+
+<script src="/vendor/katex/katex.min.js"></script>
+<script src="/vendor/marked.umd.js"></script>
+<script src="/plot.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
